@@ -9,7 +9,6 @@ import 'package:vaani/db/storage.dart';
 import 'package:vaani/features/logging/core/logger.dart';
 import 'package:vaani/features/player/core/init.dart';
 import 'package:vaani/features/player/providers/abs_provider.dart';
-import 'package:vaani/features/settings/api_settings_provider.dart';
 import 'package:vaani/features/settings/app_settings_provider.dart';
 import 'package:vaani/framework.dart';
 import 'package:vaani/l10n/generated/l10n.dart';

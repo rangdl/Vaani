@@ -48,7 +48,7 @@ final class SimpleDownloadManagerProvider
 }
 
 String _$simpleDownloadManagerHash() =>
-    r'ce15a5c3621680ec65b5888923d96fae8c503928';
+    r'de5d3d7835768c372f707572b76c0e3bc6baaffb';
 
 abstract class _$SimpleDownloadManager
     extends $Notifier<core.AudiobookDownloadManager> {

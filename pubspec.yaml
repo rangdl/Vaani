@@ -142,6 +142,8 @@ dependencies:
   # animated_theme_switcher: ^2.0.10
   
   # Material Design 3色彩系统的算法和工具
+  # 注意：项目由 fvm 锁定 Flutter 3.32.8，其 SDK 将 material_color_utilities 钉在精确版本 0.11.1，
+  # 因此此处只能用 ^0.11.1（解析到 0.11.1）。切勿升到 ^0.13.0，否则与 SDK 约束冲突导致 pub get 失败。
   material_color_utilities: ^0.11.1
   # 动态色彩方案
   dynamic_color: ^1.7.0

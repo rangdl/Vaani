@@ -9,7 +9,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:vaani/features/settings/app_settings_provider.dart';
 import 'package:vaani/features/settings/view/buttons.dart';
 import 'package:vaani/features/settings/view/simple_settings_page.dart';
-import 'package:vaani/l10n/generated/l10n.dart';
 import 'package:vaani/globals.dart';
 
 class DownloadSettingsPage extends HookConsumerWidget {
@@ -57,21 +56,60 @@ class DownloadSettingsPage extends HookConsumerWidget {
               leading: const Icon(Icons.folder_open_rounded),
               description: Text('下载任务并发数'),
               trailing: Text('${downloadSettings.maxConcurrent}'),
-              onPressed: (context) async {},
+              onPressed: (context) async {
+                final value = await _showConcurrencyPicker(
+                  context,
+                  title: '并发数',
+                  value: downloadSettings.maxConcurrent,
+                );
+                if (value != null) {
+                  ref.read(appSettingsProvider.notifier).update(
+                        appSettings.copyWith.downloadSettings(
+                          maxConcurrent: value,
+                        ),
+                      );
+                }
+              },
             ),
             SettingsTile(
               title: Text('Host并发数'),
               leading: const Icon(Icons.folder_open_rounded),
               description: Text('同一Host并发连接数'),
               trailing: Text('${downloadSettings.maxConcurrentByHost}'),
-              onPressed: (context) async {},
+              onPressed: (context) async {
+                final value = await _showConcurrencyPicker(
+                  context,
+                  title: 'Host并发数',
+                  value: downloadSettings.maxConcurrentByHost,
+                );
+                if (value != null) {
+                  ref.read(appSettingsProvider.notifier).update(
+                        appSettings.copyWith.downloadSettings(
+                          maxConcurrentByHost: value,
+                        ),
+                      );
+                }
+              },
             ),
             SettingsTile(
               title: Text('分组并发数'),
               leading: const Icon(Icons.folder_open_rounded),
-              description: Text('同一分组并发数'),
+              description: Text('同一分组并发数（设为1即逐本顺序下载）'),
               trailing: Text('${downloadSettings.maxConcurrentByGroup}'),
-              onPressed: (context) async {},
+              onPressed: (context) async {
+                final value = await _showConcurrencyPicker(
+                  context,
+                  title: '分组并发数',
+                  value: downloadSettings.maxConcurrentByGroup,
+                );
+                if (value != null) {
+                  ref.read(appSettingsProvider.notifier).update(
+                        appSettings.copyWith.downloadSettings(
+                          maxConcurrentByGroup: value,
+                        ),
+                      );
+                }
+              },
             ),
           ],
         ),
@@ -234,4 +272,46 @@ class SpeedOptionsPicker extends HookConsumerWidget {
       ],
     );
   }
+}
+
+/// 并发数滑块选择弹窗，范围 1~8
+Future<int?> _showConcurrencyPicker(
+  BuildContext context, {
+  required String title,
+  required int value,
+}) async {
+  var temp = value;
+  return showDialog<int>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: StatefulBuilder(
+        builder: (context, setState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('当前: $temp', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Slider(
+              min: 1,
+              max: 8,
+              divisions: 7,
+              label: '$temp',
+              value: temp.toDouble(),
+              onChanged: (v) => setState(() => temp = v.round()),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('取消'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, temp),
+          child: const Text('确定'),
+        ),
+      ],
+    ),
+  );
 }

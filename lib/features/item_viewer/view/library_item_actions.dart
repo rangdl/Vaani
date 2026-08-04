@@ -247,41 +247,71 @@ class LibItemDownSheet extends HookConsumerWidget {
     return state.when(
       data: (stateItem) {
         final item = stateItem.item;
+        final total = stateItem.files.length;
+        final completed = stateItem.files.where((f) => f.isComplete).length;
+        final overall = total == 0
+            ? 0.0
+            : stateItem.files.fold<double>(
+                  0.0,
+                  (sum, f) =>
+                      sum + (f.progress > 0 ? f.progress : 0).clamp(0.0, 1.0),
+                ) /
+                total;
         return Padding(
           padding: const EdgeInsets.all(AppElementSizes.paddingRegular),
           child: Column(
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(S.of(context).bookDownloads),
+                  // 整体下载进度（实时）
                   Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        IconButton(
-                          onPressed: () {
-                            DialogUtils.showConfirmDialog(
-                              context,
-                              title: S.of(context).delete,
-                              confirmText: S.of(context).delete,
-                              content: S
-                                  .of(context)
-                                  .deleteDialog(
-                                    item.media.metadata.title ?? '',
-                                  ),
-                              onPressed: () {
-                                ref
-                                    .read(downloadManagerProvider.notifier)
-                                    .deleteDownloadedItem(item);
-                              },
-                            );
-                          },
-                          icon: Icon(Icons.delete_outlined),
+                        Text(S.of(context).bookDownloads),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: LinearProgressIndicator(
+                                value: overall,
+                                minHeight: 6,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text('${(overall * 100).round()}%'),
+                          ],
                         ),
-                        LibItemDownloadButton(item: item),
+                        const SizedBox(height: 4),
+                        Text(
+                          '已完成 $completed/$total',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed: () {
+                      DialogUtils.showConfirmDialog(
+                        context,
+                        title: S.of(context).delete,
+                        confirmText: S.of(context).delete,
+                        content: S
+                            .of(context)
+                            .deleteDialog(item.media.metadata.title ?? ''),
+                        onPressed: () {
+                          ref
+                              .read(downloadManagerProvider.notifier)
+                              .deleteDownloadedItem(item);
+                        },
+                      );
+                    },
+                    icon: Icon(Icons.delete_outlined),
+                  ),
+                  LibItemDownloadButton(item: item),
                 ],
               ),
               Expanded(
@@ -309,22 +339,55 @@ class LibItemDownSheetItem extends HookConsumerWidget {
   final FileStatus fileStatus;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    // 根据状态选择主题色与图标
+    late final Color stateColor;
+    late final IconData stateIcon;
+    if (fileStatus.isComplete) {
+      stateColor = colorScheme.primary;
+      stateIcon = Icons.check_circle_rounded;
+    } else if (fileStatus.isError) {
+      stateColor = colorScheme.error;
+      stateIcon = Icons.error_outline_rounded;
+    } else if (fileStatus.isDownloading) {
+      stateColor = colorScheme.tertiary;
+      stateIcon = Icons.downloading_rounded;
+    } else {
+      // 待下载
+      stateColor = colorScheme.outline;
+      stateIcon = Icons.download_rounded;
+    }
+
+    final progress =
+        (fileStatus.progress > 0 ? fileStatus.progress : 0.0).clamp(0.0, 1.0);
+    final showBar = fileStatus.isDownloading || fileStatus.isComplete;
+    final double? barValue =
+        fileStatus.isComplete ? 1.0 : (fileStatus.isDownloading ? progress : null);
+
     return ListTile(
+      leading: Icon(stateIcon, color: stateColor),
       title: Text(fileStatus.file.metadata.filename),
-      subtitle: Text(
-        // '${record.task.directory}/${record.task.baseDirectory}',
-        // track.metadata?.relPath ?? '',
-        // item.relPath,
-        fileStatus.statusText,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 4),
+          Text(
+            fileStatus.statusText,
+            style: TextStyle(color: stateColor, fontSize: 12),
+          ),
+          if (showBar) ...[
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              value: barValue,
+              minHeight: 4,
+              borderRadius: BorderRadius.circular(2),
+              backgroundColor: stateColor.withValues(alpha: 0.15),
+              valueColor: AlwaysStoppedAnimation<Color>(stateColor),
+            ),
+          ],
+        ],
       ),
-      trailing: const Icon(Icons.open_in_new_rounded),
-      onLongPress: () {
-        // show the delete dialog
-        // _showDialog(context, record.task);
-      },
-      onTap: () async {
-        // open the file location
-      },
     );
   }
 }

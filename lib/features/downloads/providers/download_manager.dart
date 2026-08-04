@@ -10,6 +10,7 @@ import 'package:vaani/api/api_provider.dart';
 import 'package:vaani/api/library_item_provider.dart';
 import 'package:vaani/features/downloads/core/download_manager.dart' as core;
 import 'package:vaani/features/settings/app_settings_provider.dart';
+import 'package:vaani/features/settings/models/app_settings.dart';
 import 'package:vaani/shared/extensions/model_conversions.dart';
 
 part 'download_manager.g.dart';
@@ -33,9 +34,12 @@ class SimpleDownloadManager extends _$SimpleDownloadManager {
       allowPause: downloadSettings.allowPause,
       path: downloadSettings.path,
     );
-    core.tq.maxConcurrent = downloadSettings.maxConcurrent;
-    core.tq.maxConcurrentByHost = downloadSettings.maxConcurrentByHost;
-    core.tq.maxConcurrentByGroup = downloadSettings.maxConcurrentByGroup;
+    _applyDownloadConcurrency(downloadSettings);
+    // 设置页调整并发数后实时重应用到下载队列
+    ref.listen(
+      appSettingsProvider,
+      (_, next) => _applyDownloadConcurrency(next.downloadSettings),
+    );
 
     ref.onDispose(() {
       _logger.info('disposing download manager');
@@ -44,6 +48,12 @@ class SimpleDownloadManager extends _$SimpleDownloadManager {
 
     _logger.config('initialized download manager');
     return manager;
+  }
+
+  void _applyDownloadConcurrency(DownloadSettings s) {
+    core.tq.maxConcurrent = s.maxConcurrent;
+    core.tq.maxConcurrentByHost = s.maxConcurrentByHost;
+    core.tq.maxConcurrentByGroup = s.maxConcurrentByGroup;
   }
 }
 
@@ -285,15 +295,30 @@ class FileStatus {
 
   String get statusText => switch (status) {
     TaskStatus.enqueued => '队列中',
-    TaskStatus.running => '$progress',
+    TaskStatus.running => '下载中 ${(progress * 100).round()}%',
     TaskStatus.waitingToRetry => '等待重试...',
     TaskStatus.paused => '已暂停',
-
     TaskStatus.complete => '已下载',
     TaskStatus.failed => '下载错误',
     TaskStatus.canceled => '已取消',
-    _ => progress == -2 ? '' : '文件未找到',
+    _ => progress == -2 ? '待下载' : '文件未找到',
   };
+
+  /// 是否为「下载中」状态（含排队/暂停/等待重试，均展示进度条）
+  bool get isDownloading =>
+      status == TaskStatus.running ||
+      status == TaskStatus.enqueued ||
+      status == TaskStatus.paused ||
+      status == TaskStatus.waitingToRetry;
+
+  /// 是否为「已下载」状态
+  bool get isComplete => status == TaskStatus.complete;
+
+  /// 是否为「失败/取消」状态
+  bool get isError => status == TaskStatus.failed || status == TaskStatus.canceled;
+
+  /// 是否为「待下载」状态（尚未开始）
+  bool get isPending => !isComplete && !isError && !isDownloading;
 }
 
 class ItemStatus {
