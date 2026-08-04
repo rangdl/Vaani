@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -20,15 +21,19 @@ class LibrarySwitchChip extends HookConsumerWidget {
     final apiSettings = ref.watch(apiSettingsProvider);
 
     return ActionChip(
-      avatar: Icon(
-        AbsIcons.getIconByName(
-          apiSettings.activeLibraryId != null
-              ? libraries
-                    .firstWhere((lib) => lib.id == apiSettings.activeLibraryId)
-                    .icon
-              : libraries.first.icon,
-        ),
-      ), // Replace with your icon
+      avatar: libraries.isNotEmpty
+          ? Icon(
+              AbsIcons.getIconByName(
+                (apiSettings.activeLibraryId != null
+                        ? libraries.firstWhereOrNull(
+                            (lib) => lib.id == apiSettings.activeLibraryId,
+                          )
+                        : null)
+                        ?.icon ??
+                    libraries.first.icon,
+              ),
+            )
+          : null,
       label: Text(S.of(context).libraryChange),
       // Enable only if libraries are loaded and not empty
       onPressed: libraries.isNotEmpty

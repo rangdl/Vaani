@@ -1,6 +1,5 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -10,6 +9,10 @@ part 'theme_from_cover_provider.g.dart';
 
 final _logger = Logger('ThemeFromCoverProvider');
 
+// 复用同一 MemoryImage 实例作为 family key，使 Riverpod 按 itemId 去重，
+// 避免每次都 new MemoryImage 导致 keepAlive 缓存无限增长（无界内存）。
+final _coverImageCache = <String, MemoryImage>{};
+
 @Riverpod(keepAlive: true)
 Future<FutureOr<ColorScheme?>> themeFromCover(
   Ref ref,
@@ -17,9 +20,6 @@ Future<FutureOr<ColorScheme?>> themeFromCover(
   Brightness brightness = Brightness.dark,
   bool highContrast = false,
 }) async {
-  // ! add deliberate delay to simulate a long running task as it interferes with other animations
-  await Future.delayed(500.ms);
-
   _logger.fine('Generating color scheme from cover image');
   var theme = await ColorScheme.fromImageProvider(
     provider: img,
@@ -72,9 +72,13 @@ FutureOr<ColorScheme?> themeOfLibraryItem(
   if (coverImage == null) {
     return null;
   }
+  final img = _coverImageCache.putIfAbsent(
+    itemId,
+    () => MemoryImage(coverImage),
+  );
   final val = await ref.watch(
     themeFromCoverProvider(
-      MemoryImage(coverImage),
+      img,
       brightness: brightness,
       highContrast: highContrast,
     ).future,

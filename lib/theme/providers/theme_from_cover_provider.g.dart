@@ -78,7 +78,7 @@ final class ThemeFromCoverProvider
   }
 }
 
-String _$themeFromCoverHash() => r'afdeddc4bfe2fe46a4185143d3a88a23565e33f4';
+String _$themeFromCoverHash() => r'54514fbf4d3ec620c7dcd4d12a607d3bd5aa736a';
 
 final class ThemeFromCoverFamily extends $Family
     with
@@ -171,7 +171,7 @@ final class ThemeOfLibraryItemProvider
 }
 
 String _$themeOfLibraryItemHash() =>
-    r'1de3194255204e98e33548682b3f1db2db9c1997';
+    r'5541ade23ef2d49061c49e8a03ee26a52786ec24';
 
 final class ThemeOfLibraryItemFamily extends $Family
     with

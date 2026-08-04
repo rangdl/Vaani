@@ -151,7 +151,13 @@ FutureOr<GetUserSessionsResponse> fetchContinueListening(Ref ref) async {
   // debugPrint(
   //   'fetchContinueListening: ${res.sessions.map((e) => e.libraryItemId).toSet()}',
   // );
-  return res!;
+  // getSessions 在鉴权失败/网络异常时返回 null，明确抛错而非 Null check 崩溃，
+  // 让 Riverpod 以 AsyncError 形式交由 UI 的 error 分支处理。
+  if (res == null) {
+    _logger.warning('fetchContinueListening: getSessions returned null');
+    throw StateError('getSessions failed');
+  }
+  return res;
 }
 
 @riverpod

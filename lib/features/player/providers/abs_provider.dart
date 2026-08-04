@@ -43,7 +43,10 @@ class AbsPlayer extends _$AbsPlayer {
   AbsAudioPlayer build() {
     final audioPlayer = ref.watch(audioPlayerProvider);
     Future.microtask(() => init());
-    return AbsAudioPlayer(audioPlayer, ref);
+    final absPlayer = AbsAudioPlayer(audioPlayer, ref);
+    // 取消 positionStream 等内部订阅，避免 keepAlive provider 重建时泄漏。
+    ref.onDispose(absPlayer.dispose);
+    return absPlayer;
   }
 
   Future<void> init() async {
@@ -96,7 +99,9 @@ class AbsPlayer extends _$AbsPlayer {
     await state.load(
       book,
       baseUrl: api.baseUrl,
-      token: api.token!,
+      // authToken 为空时兜底为空串，避免 Null check 崩溃；
+      // 空 token 会触发鉴权失败而非硬崩溃。
+      token: api.token ?? '',
       initialPosition: initialPosition,
       downloadedUris: downloadedUris,
       start: bookSettings.playerSettings.skipChapterStart,

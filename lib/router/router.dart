@@ -1,4 +1,6 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shelfsdk/audiobookshelf_api.dart';
 import 'package:vaani/features/downloads/view/downloads_page.dart';
@@ -7,6 +9,10 @@ import 'package:vaani/features/explore/view/search_result_page.dart';
 import 'package:vaani/features/item_viewer/view/library_item_page.dart';
 import 'package:vaani/features/logging/view/logs_page.dart';
 import 'package:vaani/features/onboarding/view/callback_page.dart';
+import 'package:vaani/features/settings/api_settings_provider.dart'
+    show apiSettingsProvider;
+import 'package:vaani/api/server_provider.dart'
+    show audiobookShelfServerProvider;
 import 'package:vaani/features/onboarding/view/onboarding_single_page.dart';
 import 'package:vaani/features/settings/view/app_settings_page.dart';
 import 'package:vaani/features/settings/view/auto_sleep_timer_settings_page.dart';
@@ -36,6 +42,9 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
 final GlobalKey<NavigatorState> sectionHomeNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'HomeNavigator');
 
+/// 由 main() 在 runApp 之前注入，供路由 redirect 读取登录状态。
+late ProviderContainer appContainer;
+
 // GoRouter configuration
 class MyAppRouter {
   const MyAppRouter();
@@ -43,6 +52,22 @@ class MyAppRouter {
   GoRouter get config => GoRouter(
     initialLocation: Routes.home.localPath,
     debugLogDiagnostics: true,
+    // 用 redirect 统一处理未登录/未配置服务器的引导跳转，
+    // 避免在 widget build 期间触发导航（会导致首帧异常/导航丢失）。
+    redirect: (BuildContext context, GoRouterState state) {
+      final activeUser = appContainer.read(apiSettingsProvider).activeUser;
+      final servers = appContainer.read(audiobookShelfServerProvider);
+      final needOnboarding = activeUser == null || servers.isEmpty;
+      final onOnboarding =
+          state.matchedLocation == Routes.onboarding.localPath;
+      if (needOnboarding && !onOnboarding) {
+        return Routes.onboarding.localPath;
+      }
+      if (!needOnboarding && onOnboarding) {
+        return Routes.home.localPath;
+      }
+      return null;
+    },
     routes: [
       // sign in page
       GoRoute(
@@ -204,7 +229,7 @@ class MyAppRouter {
                     extra: state.extra,
                     query: queryParam,
                     category: category != null
-                        ? SearchResultCategory.values.firstWhere(
+                        ? SearchResultCategory.values.firstWhereOrNull(
                             (e) => e.toString().split('.').last == category,
                           )
                         : null,

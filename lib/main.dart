@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 // import 'package:smtc_windows/smtc_windows.dart';
-import 'package:vaani/api/server_provider.dart';
 import 'package:vaani/db/storage.dart';
 import 'package:vaani/features/logging/core/logger.dart';
 import 'package:vaani/features/player/core/init.dart';
@@ -25,6 +24,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final container = ProviderContainer();
+  appContainer = container;
   _runPlatformSpecificCode();
 
   // Configure the App Metadata
@@ -84,16 +84,8 @@ class AbsApp extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final servers = ref.watch(audiobookShelfServerProvider);
-    final activeUser = ref.watch(
-      apiSettingsProvider.select((v) => v.activeUser),
-    );
-
-    final needOnboarding = activeUser == null || servers.isEmpty;
-
-    if (needOnboarding) {
-      routerConfig.goNamed(Routes.onboarding.name);
-    }
+    // 未登录/未配置服务器的引导跳转已由 GoRouter.redirect 统一处理，
+    // 不要在此处 build 期间触发导航（会导致首帧异常/导航丢失）。
     final language = ref.watch(appSettingsProvider.select((v) => v.language));
     final themeSettings = ref.watch(
       appSettingsProvider.select((v) => v.themeSettings),
@@ -104,33 +96,23 @@ class AbsApp extends HookConsumerWidget {
         id: ref.watch(currentBookProvider)?.libraryItemId,
       ),
     );
-    try {
-      return MaterialApp.router(
-        locale: Locale(language),
-        scrollBehavior: AppCustomScrollBehavior(),
-        localizationsDelegates: [
-          // 以下是其他代理
-          S.delegate, //String 资源的 本地化
-          GlobalMaterialLocalizations.delegate, //Material Widgets 的本地化
-          GlobalWidgetsLocalizations.delegate, //基础 Widgets 的本地化
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: S.delegate.supportedLocales,
-        theme: currentTheme.$1,
-        darkTheme: currentTheme.$2,
-        themeMode: themeSettings.themeMode,
-        routerConfig: routerConfig,
-        themeAnimationCurve: Curves.easeInOut,
-        debugShowCheckedModeBanner: false,
-      );
-    } catch (e) {
-      debugPrintStack(stackTrace: StackTrace.current, label: e.toString());
-      appLogger.severe(e.toString());
-
-      if (needOnboarding) {
-        routerConfig.goNamed(Routes.onboarding.name);
-      }
-      return const SizedBox.shrink();
-    }
+    return MaterialApp.router(
+      locale: Locale(language),
+      scrollBehavior: AppCustomScrollBehavior(),
+      localizationsDelegates: [
+        // 以下是其他代理
+        S.delegate, //String 资源的 本地化
+        GlobalMaterialLocalizations.delegate, //Material Widgets 的本地化
+        GlobalWidgetsLocalizations.delegate, //基础 Widgets 的本地化
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: S.delegate.supportedLocales,
+      theme: currentTheme.$1,
+      darkTheme: currentTheme.$2,
+      themeMode: themeSettings.themeMode,
+      routerConfig: routerConfig,
+      themeAnimationCurve: Curves.easeInOut,
+      debugShowCheckedModeBanner: false,
+    );
   }
 }

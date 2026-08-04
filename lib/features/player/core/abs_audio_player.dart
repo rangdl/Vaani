@@ -23,8 +23,9 @@ class AbsAudioPlayer {
   final Ref ref;
   final AudioPlayer _player;
   BookExpanded? _book;
+  StreamSubscription<Duration>? _positionSub;
   AbsAudioPlayer(AudioPlayer player, this.ref) : _player = player {
-    _player.positionStream.listen((position) {
+    _positionSub = _player.positionStream.listen((position) {
       final chapter = currentChapter;
       if (positionInBook <= (chapter?.start ?? Duration.zero) ||
           positionInBook >= (chapter?.end ?? Duration.zero)) {
@@ -241,6 +242,7 @@ class AbsAudioPlayer {
   }
 
   dispose() {
+    _positionSub?.cancel();
     _chapterStreamController.close();
   }
 
@@ -316,9 +318,11 @@ extension FormatNotificationTitle on String {
   String formatNotificationTitle(BookExpanded book, {BookChapter? chapter}) {
     return replaceAllMapped(RegExp(r'\$(\w+)'), (match) {
       final type = match.group(1);
-      return NotificationTitleType.values
-              .firstWhere((element) => element.name == type)
-              .extractFrom(book, chapter: chapter) ??
+      // 未知变量（如 $unknown）用 firstWhereOrNull 兜底，避免 firstWhere 抛 StateError
+      final action = NotificationTitleType.values.firstWhereOrNull(
+        (element) => element.name == type,
+      );
+      return action?.extractFrom(book, chapter: chapter) ??
           match.group(0) ??
           '';
     });

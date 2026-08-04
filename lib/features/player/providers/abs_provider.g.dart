@@ -128,7 +128,7 @@ final class AbsPlayerProvider
   }
 }
 
-String _$absPlayerHash() => r'cd3beef3f4f215d17f9187c9d3e6931cdc4ac266';
+String _$absPlayerHash() => r'6bcf073b658be995f8f22735e1526cbb00eecbd3';
 
 abstract class _$AbsPlayer extends $Notifier<AbsAudioPlayer> {
   AbsAudioPlayer build();

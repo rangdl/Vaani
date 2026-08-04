@@ -39,6 +39,10 @@ class LibraryItemMetadata extends HookConsumerWidget {
       if (book == null) {
         return null;
       }
+      // 无音频文件时直接返回，避免 reduce 在空列表上抛 StateError
+      if (book.audioFiles.isEmpty) {
+        return null;
+      }
       final size = book.audioFiles
           .map((e) => e.metadata.size)
           .reduce((value, element) => value + element);
@@ -52,6 +56,10 @@ class LibraryItemMetadata extends HookConsumerWidget {
     String? getCodecAndBitrate() {
       final book = (item?.media.asBookExpanded);
       if (book == null) {
+        return null;
+      }
+      // 无音频文件时直接返回，避免 .first 在空列表上抛 StateError
+      if (book.audioFiles.isEmpty) {
         return null;
       }
       final codec = book.audioFiles.first.codec.toUpperCase();

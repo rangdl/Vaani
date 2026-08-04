@@ -102,9 +102,11 @@ final class JsonHiveStorage extends Storage<String, String> {
     // 收集需要删除的键
     for (var key in box.keys) {
       final item = box.get(key);
+      // 仅当 expireAt 存在且小于当前时间时才删除。
+      // 注意：expireAt 为 null 表示永不过期，必须跳过，否则会恒删（自毁 Bug）。
       if (item != null &&
-          (item.expireAt?.toUtc().millisecondsSinceEpoch ?? 0) <
-              currentTimestamp) {
+          item.expireAt != null &&
+          item.expireAt!.toUtc().millisecondsSinceEpoch < currentTimestamp) {
         keysToDelete.add(key.toString());
       }
     }

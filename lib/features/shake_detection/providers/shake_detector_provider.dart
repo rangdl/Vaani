@@ -1,10 +1,12 @@
 // ignore_for_file: unreachable_switch_default, unused_element
 
+import 'dart:async';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:vaani/features/player/providers/abs_provider.dart';
+import 'package:vaani/features/player/providers/abs_provider.dart' hide PlayerState;
 import 'package:vaani/features/settings/app_settings_provider.dart'
     show appSettingsProvider;
 import 'package:vaani/features/settings/models/app_settings.dart';
@@ -21,6 +23,7 @@ Logger _logger = Logger('ShakeDetector');
 @riverpod
 class ShakeDetector extends _$ShakeDetector {
   bool wasPlayerLoaded = false;
+  StreamSubscription<PlayerState>? _playerStateSub;
 
   @override
   core.ShakeDetector? build() {
@@ -35,21 +38,29 @@ class ShakeDetector extends _$ShakeDetector {
     // if no book is loaded, shake detection should not be enabled
     final book = ref.watch(currentBookProvider);
     final player = ref.watch(audioPlayerProvider);
-    player.playerStateStream.listen((event) {
-      if (event.processingState == ProcessingState.idle && wasPlayerLoaded) {
-        _logger.config('Player is now not loaded, invalidating');
-        wasPlayerLoaded = false;
-        ref.invalidateSelf();
-      }
-      if (event.processingState != ProcessingState.idle && !wasPlayerLoaded) {
-        _logger.config('Player is now loaded, invalidating');
-        wasPlayerLoaded = true;
-        ref.invalidateSelf();
-      }
-    });
 
-    if (book == null) {
-      _logger.config('No book is loaded, disabling shake detection');
+    // 订阅只创建一次：用实例字段守卫，避免每次 build（含 invalidateSelf 自触发）
+    // 都重新订阅，导致监听器无限累积并引发 invalidateSelf 风暴。
+    wasPlayerLoaded = player.processingState != ProcessingState.idle;
+    if (_playerStateSub == null) {
+      _playerStateSub = player.playerStateStream.listen((event) {
+        final isLoaded = event.processingState != ProcessingState.idle;
+        if (isLoaded == wasPlayerLoaded) return;
+        wasPlayerLoaded = isLoaded;
+        _logger.config(
+          isLoaded
+              ? 'Player is now loaded, invalidating'
+              : 'Player is now not loaded, invalidating',
+        );
+        ref.invalidateSelf();
+      });
+      ref.onDispose(_playerStateSub!.cancel);
+    }
+
+    if (book == null || !wasPlayerLoaded) {
+      _logger.config(
+        'No book is loaded or player not loaded, disabling shake detection',
+      );
       wasPlayerLoaded = false;
       return null;
     } else {

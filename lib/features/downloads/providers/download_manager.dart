@@ -1,4 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'dart:async';
+
 import 'package:background_downloader/background_downloader.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -23,7 +25,9 @@ class SimpleDownloadManager extends _$SimpleDownloadManager {
 
     final manager = core.AudiobookDownloadManager(
       baseUrl: api.baseUrl.toString(),
-      token: api.token!,
+      // token 可能为 null（极少数情况下 activeUser 存在但 authToken 为空），
+      // 用空串兜底避免启动崩溃；空 token 会触发鉴权失败而非硬崩溃。
+      token: api.token ?? '',
       requiresWiFi: downloadSettings.requiresWiFi,
       retries: downloadSettings.retries,
       allowPause: downloadSettings.allowPause,
@@ -45,14 +49,16 @@ class SimpleDownloadManager extends _$SimpleDownloadManager {
 
 @Riverpod(keepAlive: true)
 class DownloadManager extends _$DownloadManager {
+  StreamSubscription<TaskUpdate>? _taskSub;
+
   @override
   core.AudiobookDownloadManager build() {
     final manager = ref.watch(simpleDownloadManagerProvider);
-    manager.taskUpdateStream.listen((update) {
+    _taskSub = manager.taskUpdateStream.listen((update) {
       ref.notifyListeners();
       switch (update) {
         case TaskStatusUpdate():
-          print(
+          _logger.fine(
             'Status update for ${update.task.taskId} with status ${update.status}',
           );
           ref
@@ -67,6 +73,7 @@ class DownloadManager extends _$DownloadManager {
               .updateStatus(update.task.taskId, progress: update.progress);
       }
     });
+    ref.onDispose(_taskSub!.cancel);
     return manager;
   }
 
